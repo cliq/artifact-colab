@@ -9,7 +9,9 @@ export function initProjectFolders(storageKey: string): void {
   } catch { /* Disclosure works without storage. */ }
 
   const save = (): void => {
-    const expanded = buttons.filter((button) => button.getAttribute('aria-expanded') === 'true').map((button) => button.dataset.projectId);
+    // Folders opened only to reveal filter matches are not the user's choice.
+    const expanded = buttons.filter((button) => button.getAttribute('aria-expanded') === 'true' && !('filterExpanded' in button.dataset))
+      .map((button) => button.dataset.projectId);
     try { sessionStorage.setItem(storageKey, JSON.stringify(expanded)); } catch { /* Optional preference. */ }
   };
   const setOpen = (button: HTMLButtonElement, open: boolean): void => {
@@ -21,6 +23,7 @@ export function initProjectFolders(storageKey: string): void {
   for (const button of buttons) {
     setOpen(button, openIds.includes(button.dataset.projectId ?? ''));
     const toggle = (): void => {
+      delete button.dataset.filterExpanded;
       const open = button.getAttribute('aria-expanded') !== 'true';
       setOpen(button, open);
       // A collapsed deep-linked Project should stay collapsed on reload.
@@ -39,6 +42,7 @@ export function initProjectFolders(storageKey: string): void {
   const revealHash = (): void => {
     const button = buttons.find((item) => window.location.hash === `#project-${item.dataset.projectId}`);
     if (!button) return;
+    delete button.dataset.filterExpanded;
     setOpen(button, true);
     save();
     button.closest('.project-row')?.scrollIntoView({ block: 'nearest' });

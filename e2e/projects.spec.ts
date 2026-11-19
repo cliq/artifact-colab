@@ -115,6 +115,33 @@ test.describe('Projects', () => {
     await expect(owner.getByRole('link', { name: 'Tags', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
+  test('filter box narrows artifacts in both views and restores folders when cleared', async () => {
+    const filter = owner.getByRole('searchbox', { name: 'Filter artifacts' });
+    await owner.keyboard.press('/');
+    await expect(filter).toBeFocused();
+    await filter.fill('secret');
+    await expect(owner.getByRole('link', { name: 'Secret acquisition', exact: true })).toBeVisible();
+    await expect(owner.getByRole('link', { name: 'Launch brief', exact: true })).toBeHidden();
+    await filter.fill('nothing-matches');
+    await expect(owner.locator('.filter-empty:visible')).toHaveText('No artifacts match “nothing-matches”.');
+    await owner.screenshot({ path: 'test-results/projects-filter-empty.png', fullPage: true });
+
+    await owner.goto('/?view=folders');
+    const launch = owner.getByRole('button', { name: 'Website launch', exact: true });
+    if (await launch.getAttribute('aria-expanded') === 'true') await launch.click();
+    await filter.fill('budget');
+    await expect(launch).toHaveAttribute('aria-expanded', 'true');
+    await expect(owner.getByRole('link', { name: 'Private launch budget', exact: true })).toBeVisible();
+    await expect(owner.getByRole('link', { name: 'Launch brief', exact: true })).toBeHidden();
+    await expect(owner.getByRole('button', { name: 'Confidential work', exact: true })).toBeHidden();
+    await owner.screenshot({ path: 'test-results/projects-filter-folders.png', fullPage: true });
+    await filter.press('Escape');
+    await expect(filter).toHaveValue('');
+    await expect(launch).toHaveAttribute('aria-expanded', 'false');
+    await expect(owner.getByRole('button', { name: 'Confidential work', exact: true })).toBeVisible();
+    await owner.goto('/?view=tags');
+  });
+
   test('create and rename an empty Project using keyboard controls', async () => {
     await owner.getByRole('button', { name: 'New project', exact: true }).focus();
     await owner.keyboard.press('Enter');
@@ -246,6 +273,17 @@ test.describe('Projects', () => {
     await mobile.locator('dialog[open]').getByRole('button', { name: 'Cancel', exact: true }).tap();
     expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await mobile.screenshot({ path: 'test-results/projects-mobile.png', fullPage: true });
+    await mobile.getByRole('searchbox', { name: 'Filter artifacts' }).fill('brief');
+    await expect(mobile.getByRole('link', { name: 'Launch brief', exact: true })).toBeVisible();
+    expect(await mobile.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await mobile.screenshot({ path: 'test-results/projects-mobile-filter.png', fullPage: true });
+    await mobile.goto(`/p/${brandId}`);
+    await mobile.getByRole('searchbox', { name: 'Filter artifacts' }).fill('nope');
+    await expect(mobile.getByRole('link', { name: 'Launch brief', exact: true })).toBeHidden();
+    await expect(mobile.locator('.filter-empty')).toBeVisible();
+    await mobile.getByRole('searchbox', { name: 'Filter artifacts' }).fill('launch');
+    await expect(mobile.getByRole('link', { name: 'Launch brief', exact: true })).toBeVisible();
+    await mobile.screenshot({ path: 'test-results/projects-page-filter.png', fullPage: true });
     await mobileContext.close();
   });
 });

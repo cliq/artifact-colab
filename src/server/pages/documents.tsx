@@ -78,6 +78,14 @@ export const DocumentsTable: FC<DocumentsTableProps> = ({ documents, showProject
   </div>
 );
 
+/** Client-side filter over every artifact table in the page's `data-filter-scope` sections. */
+export const DocumentFilter: FC = () => <div class="document-filter" role="search">
+  <label class="visually-hidden" for="document-filter-input">Filter artifacts</label>
+  <input type="search" id="document-filter-input" data-document-filter placeholder="Filter artifacts…" autocomplete="off"
+    spellcheck={false} aria-describedby="document-filter-status" aria-keyshortcuts="/" title="Filter by title, owner, or project (press /)" />
+  <span id="document-filter-status" class="visually-hidden" aria-live="polite"></span>
+</div>;
+
 const ColumnHeader: FC<{ label: string; column: string; sortable: boolean }> = ({ label, column, sortable }) => <th scope="col" aria-sort={sortable ? 'none' : undefined}>
   {sortable ? <button type="button" class="table-sort" data-sort-column={column}>{label}<span class="sort-indicator" aria-hidden="true">↕</span></button> : label}
 </th>;
@@ -134,7 +142,7 @@ const TeamWizard: FC<{ csrfToken: string; wizard: TeamWizardProps }> = ({ csrfTo
   <p class="muted small">You'll be the team admin — you can invite people and rename the team from team settings.</p>
 </form>;
 
-const SharedSection: FC<{ documents: DocumentListRow[]; view: DocumentsView }> = ({ documents, view }) => <section class="team-group">
+const SharedSection: FC<{ documents: DocumentListRow[]; view: DocumentsView }> = ({ documents, view }) => <section class="team-group" data-filter-scope>
   <div class="page-title-row"><div><h2>Shared with you</h2><p class="shared-section-note">Artifacts you can access through a direct invitation or a shared link.</p></div></div>
   <DocumentsTable documents={documents} allowMoves={false} sortable={view === 'tags'} />
 </section>;
@@ -143,7 +151,7 @@ const NewProjectButton: FC<{ teamId: string }> = ({ teamId }) => <button type="b
 
 const TeamGroup: FC<{ group: TeamDocumentsGroup; view: DocumentsView; single: boolean }> = ({ group, view, single }) => {
   const unfiled = group.documents.filter((doc) => doc.project === null);
-  return <section class="team-group">
+  return <section class="team-group" data-filter-scope>
     <div class="page-title-row">
       <h2 class={single ? 'visually-hidden' : undefined}>{group.teamName}</h2>
       <div class="team-actions"><NewProjectButton teamId={group.teamId} />{group.isTeamAdmin && <a class="muted" href={`/teams/${group.teamId}/settings`}>Team settings</a>}</div>
@@ -166,11 +174,11 @@ const ViewSwitch: FC<{ view: DocumentsView }> = ({ view }) => <nav class="view-s
 
 export const DocumentsPage: FC<DocumentsPageProps> = ({ user, csrfToken, groups, shared, isInstanceAdmin, view, wizard }) => <Layout mainClass="documents-page" title="Documents - Artifact Colab" user={user} csrfToken={csrfToken} isInstanceAdmin={isInstanceAdmin}>
   {groups.length === 0 ? <>
-    <h1>{wizard ? 'Welcome' : 'Documents'}</h1>
+    <div class="documents-heading"><h1>{wizard ? 'Welcome' : 'Documents'}</h1>{!wizard && shared.length > 0 && <DocumentFilter />}</div>
     {wizard ? <TeamWizard csrfToken={csrfToken} wizard={wizard} /> : <div class="empty-state"><p>You're not a member of any team yet.</p><p>{isInstanceAdmin ? <>Create a team and add yourself as a member from the <a href="/admin">admin area</a>.</> : <>Ask a team admin to invite you, then sign in again.</>}</p></div>}
     {shared.length > 0 && <SharedSection documents={shared} view={view} />}
   </> : <>
-    <div class="documents-heading"><h1>Documents</h1><ViewSwitch view={view} /></div>
+    <div class="documents-heading"><h1>Documents</h1><div class="documents-heading-tools"><DocumentFilter /><ViewSwitch view={view} /></div></div>
     <p id="project-feedback" class="project-feedback" aria-live="polite"></p>
     {groups.map((group) => <TeamGroup group={group} view={view} single={groups.length === 1} />)}
     {shared.length > 0 && <SharedSection documents={shared} view={view} />}

@@ -350,7 +350,8 @@ th {
   font-weight: 600;
 }
 
-tr:last-child td {
+tr:last-child td,
+tr.filter-last-visible td {
   border-bottom: none;
 }
 
@@ -804,6 +805,38 @@ select {
   margin-left: auto;
 }
 
+.documents-heading-tools {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.document-filter input[type='search'] {
+  width: 15rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--color-rule-2);
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 0.875rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.document-filter input[type='search']:focus {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 1px;
+}
+
+.project-page .document-filter {
+  margin-bottom: 0.75rem;
+}
+
+.filter-empty {
+  padding: 1rem;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+}
+
 .view-switch {
   gap: 0.3rem;
   font-size: 0.875rem;
@@ -1104,6 +1137,16 @@ th[aria-sort='descending'] .sort-indicator {
   .documents-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .documents-heading-tools {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .document-filter,
+  .document-filter input[type='search'] {
+    width: 100%;
   }
 
   .team-actions {

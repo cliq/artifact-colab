@@ -1,6 +1,7 @@
 /** Project creation/management plus document-list move controls. */
 
 import { initMovePickers, showStoredProjectFeedback, storeProjectFeedback } from './projectPicker.js';
+import { initDocumentFilter } from './documentFilter.js';
 import { initDocumentSorting } from './documentSorting.js';
 import { initProjectFolders } from './projectFolders.js';
 import { initProjectMenus } from './projectMenus.js';
@@ -164,6 +165,7 @@ function boot(): void {
   initProjectFolders(`artifact-colab-open-projects-${data.userId ?? ''}`);
   initProjectMenus();
   initDocumentSorting(`artifact-colab-document-sort-${data.userId ?? ''}`);
+  initDocumentFilter();
   initCreate(data);
   initManage(data);
   initMovePickers({ csrfToken: data.csrfToken, honorReturnUrl: window.location.pathname.startsWith('/p/') });

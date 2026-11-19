@@ -4,7 +4,7 @@ import type { FC } from 'hono/jsx';
 
 import type { User } from '../db/schema.js';
 import type { DocumentListRow, DocumentsView, ProjectSummary } from '../services/documentLists.js';
-import { DocumentsTable } from './documents.js';
+import { DocumentFilter, DocumentsTable } from './documents.js';
 import { Layout } from './layout.js';
 
 export interface ProjectPageProps {
@@ -34,7 +34,10 @@ export const ProjectPage: FC<ProjectPageProps> = ({ user, csrfToken, isInstanceA
       </details>
     </div>
     <p id="project-feedback" class="project-feedback" aria-live="polite"></p>
-    {documents.length > 0 ? <DocumentsTable documents={documents} /> : <div class="empty-state project-empty-state">
+    {documents.length > 0 ? <>
+      <DocumentFilter />
+      <div data-filter-scope><DocumentsTable documents={documents} /></div>
+    </> : <div class="empty-state project-empty-state">
       <p>This project is empty.</p>
       <p>Publish an artifact with the project name <strong>{project.name}</strong>, or use <strong>Move to project</strong> on an existing artifact.</p>
       <p><a href={`/?view=${view}`}>Browse artifacts</a></p>
