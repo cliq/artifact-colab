@@ -35,6 +35,12 @@ export interface Config {
    * Default off — upgrading a locked-down instance changes nothing.
    */
   selfSignup: boolean;
+  /**
+   * When true (the default), artifacts can be shared as "Anyone with the
+   * link": readable without an account. Set ANONYMOUS_LINKS=false to turn
+   * the option off; existing such artifacts then behave like "anyone signed in".
+   */
+  anonymousLinks: boolean;
   frameCdnAllowlist: string[];
   devLoginCodeFile?: string;
   /**
@@ -83,6 +89,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     baseUrl: env.BASE_URL ?? 'http://localhost:3000',
     port: env.PORT ? Number(env.PORT) : 3000,
     selfSignup: env.SELF_SIGNUP === 'true',
+    anonymousLinks: env.ANONYMOUS_LINKS?.trim().toLowerCase() !== 'false',
     frameCdnAllowlist,
     devLoginCodeFile: env.DEV_LOGIN_CODE_FILE,
     devLoginCode,

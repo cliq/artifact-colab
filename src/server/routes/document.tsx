@@ -15,7 +15,7 @@ import { comments, users, versions, type Document } from '../db/schema.js';
 import { csrfTokenFor } from '../middleware.js';
 import { DocumentDeletePage, DocumentPage } from '../pages/document.js';
 import { safeLocalPath } from '../safeRedirect.js';
-import { deleteDocumentCascade, isDocumentVisibility, setDocumentVisibility } from '../services/documents.js';
+import { ANONYMOUS_LINKS_DISABLED_MESSAGE, deleteDocumentCascade, INVALID_VISIBILITY_MESSAGE, isDocumentVisibility, setDocumentVisibility } from '../services/documents.js';
 import { resolveDocumentAccess } from '../services/access.js';
 import { getProjectForUser } from '../services/projects.js';
 import { isWatching, setWatching } from '../services/watches.js';
@@ -80,6 +80,8 @@ documentRoutes.get('/d/:slug', (c) => {
   if (!access) return c.notFound();
   const doc = access.document;
   c.header('Cache-Control', 'private, no-store');
+  // The slug is the link secret: never send it on in a Referer.
+  c.header('Referrer-Policy', 'same-origin');
   const project = access.isMember && doc.projectId ? getProjectForUser(db, doc.projectId, user.id) : undefined;
 
   const versionRows = db
@@ -140,6 +142,7 @@ documentRoutes.get('/d/:slug', (c) => {
       project={access.isMember ? (project ? { id: project.id, name: project.name } : null) : undefined}
       canMoveProject={access.isMember && access.canPublish}
       shareUrl={`${config.baseUrl}/d/${doc.id}`}
+      anonymousLinks={config.anonymousLinks}
     />,
   );
 });
@@ -160,7 +163,8 @@ documentRoutes.post('/d/:slug/share', async (c) => {
   const doc = access.document;
 
   const visibility = body['visibility'];
-  if (!isDocumentVisibility(visibility)) return c.text('visibility must be "team", "public" or "private"', 400);
+  if (!isDocumentVisibility(visibility)) return c.text(INVALID_VISIBILITY_MESSAGE, 400);
+  if (visibility === 'anyone' && !c.get('config').anonymousLinks) return c.text(ANONYMOUS_LINKS_DISABLED_MESSAGE, 400);
   if (visibility === 'private' && doc.createdBy !== user.id) {
     return c.text('only the creator of a document can make it private', 403);
   }

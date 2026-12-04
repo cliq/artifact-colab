@@ -13,7 +13,7 @@ import { createApp } from '../../src/server/app.js';
 import { createToken, getOrCreateUser } from '../../src/server/auth.js';
 import type { Config } from '../../src/server/config.js';
 import type { AppEnv } from '../../src/server/context.js';
-import { assets, comments, documentCollaborators, openDb, tokens, versions, type DB } from '../../src/server/db/index.js';
+import { assets, comments, documentCollaborators, documents, openDb, tokens, versions, type DB } from '../../src/server/db/index.js';
 import { indexVersionHtml } from '../../src/server/services/anchorStates.js';
 import { baseTestConfig, seedTeamWithDomain } from './teamTestUtils.js';
 import { inlineAssets } from '../../src/server/services/assets.js';
@@ -735,6 +735,21 @@ describe('mcp', () => {
       expect(crossTeam.content[0].text).toBe(`unknown document_id: ${docId}`);
       expect(versionCount(docId)).toBe(1);
     });
+  });
+
+  test("publish_artifact shares with anyone with the link, and republishing without visibility keeps it", async () => {
+    const created = await callTool('publish_artifact', { title: 'Client preview', html: '<p>preview</p>', visibility: 'anyone' });
+    expect(created.isError, created.content[0].text).toBeFalsy();
+    expect(created.content[0].text).toContain('without signing in');
+    const docId = (created.content[0].text as string).match(/document_id: (\w+)/)![1]!;
+    expect(db.select().from(documents).where(eq(documents.id, docId)).get()?.visibility).toBe('anyone');
+
+    const republished = await callTool('publish_artifact', { title: 'Client preview', html: '<p>preview 2</p>', document_id: docId });
+    expect(republished.isError, republished.content[0].text).toBeFalsy();
+    expect(db.select().from(documents).where(eq(documents.id, docId)).get()?.visibility).toBe('anyone');
+
+    const header = (await callTool('get_artifact', { document_id: docId })).content[0].text as string;
+    expect(header).toContain('Visibility: anyone');
   });
 });
 

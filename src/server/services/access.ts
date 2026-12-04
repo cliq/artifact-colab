@@ -22,7 +22,7 @@ export interface DocumentAccess {
 export function readableDocumentCondition(userId: string) {
   return sql`(
     (${documents.visibility} != 'private' and (
-      ${documents.visibility} = 'public' or exists (
+      ${documents.visibility} in ('public', 'anyone') or exists (
         select 1 from team_members reader_member where reader_member.team_id = ${documents.teamId} and reader_member.user_id = ${userId}
       )
     )) or (
@@ -43,7 +43,8 @@ export function resolveDocumentAccess(db: DBOrTx, slug: string, userId: string):
   const grant = ownerActive ? db.select().from(documentCollaborators).where(and(eq(documentCollaborators.documentId, slug), eq(documentCollaborators.userId, userId))).get() : undefined;
   const baseline = document.visibility !== 'private';
   const canPublish = isOwner || (baseline && !!member) || grant?.role === 'editor';
-  const canComment = canPublish || (baseline && (document.visibility === 'public' || !!member));
+  const linkShared = document.visibility === 'public' || document.visibility === 'anyone';
+  const canComment = canPublish || (baseline && (linkShared || !!member));
   return {
     document, isMember: !!member, ownerActive, isOwner,
     effectiveRole: isOwner ? 'owner' : canPublish ? 'editor' : 'viewer',
@@ -52,6 +53,21 @@ export function resolveDocumentAccess(db: DBOrTx, slug: string, userId: string):
     canChangeVisibility: isOwner || (baseline && !!member),
     canDelete: isOwner || (baseline && member?.role === 'admin'),
   };
+}
+
+/**
+ * Read access for a visitor without a session: only 'anyone' artifacts, only
+ * while the instance allows anonymous links, only while the owner is still an
+ * active member of the owning team (the same suspension private grants get),
+ * and only once a version exists. Deliberately separate from
+ * `readableDocumentCondition`, which lists and watch pruning depend on.
+ */
+export function resolveAnonymousAccess(db: DBOrTx, slug: string, enabled: boolean): { document: Document } | undefined {
+  if (!enabled) return undefined;
+  const document = db.select().from(documents).where(and(eq(documents.id, slug), eq(documents.visibility, 'anyone'))).get();
+  if (!document?.currentVersionId) return undefined;
+  const ownerActive = db.select().from(teamMembers).where(and(eq(teamMembers.teamId, document.teamId), eq(teamMembers.userId, document.createdBy))).get();
+  return ownerActive ? { document } : undefined;
 }
 
 /** Remove all subscription states only when effective reading is lost. Runs in the caller's transaction. */

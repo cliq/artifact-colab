@@ -700,11 +700,15 @@ function init(): void {
           if (summary && clicked.dataset['summary']) summary.textContent = clicked.dataset['summary'];
           const accessList = document.getElementById('access-list');
           if (accessList) {
-            const emptyMessage = clicked.dataset['visibility'] === 'private'
+            const visibility = clicked.dataset['visibility'];
+            // Mirrors emptyAccessCopy in pages/document.tsx.
+            const emptyMessage = visibility === 'private'
               ? 'Only you have access.'
-              : clicked.dataset['visibility'] === 'team'
+              : visibility === 'team'
                 ? 'No one has been invited directly. Team members still have access.'
-                : 'No one has been invited directly. Anyone signed in with the link still has access.';
+                : visibility === 'anyone'
+                  ? 'No one has been invited directly. Anyone with the link can view it.'
+                  : 'No one has been invited directly. Anyone signed in with the link still has access.';
             accessList.dataset['emptyMessage'] = emptyMessage;
             const empty = accessList.querySelector('.share-empty');
             if (empty && accessList.childElementCount === 1) empty.textContent = emptyMessage;
@@ -1808,7 +1812,33 @@ function init(): void {
   setInterval(() => void fetchComments(), POLL_INTERVAL_MS);
 }
 
+/**
+ * Read-only mode for a visitor without an account ("Anyone with the link"):
+ * load the frame and fit it to the width. No comments, no API calls (every
+ * /api route needs a session), and selections in the frame are ignored.
+ */
+function initAnonymous(slug: string): void {
+  const iframe = document.getElementById('artifact-frame') as HTMLIFrameElement | null;
+  if (!iframe) return;
+  const scaler = new FrameScaler(document.getElementById('frame-wrap'), iframe);
+  window.addEventListener('resize', () => scaler.apply());
+  // A namespace of its own: on a shared browser, a guest must neither see
+  // state a signed-in viewer saved for this artifact nor leave theirs behind.
+  const storageKey = `guest:${slug}`;
+  loadFrame(iframe, storageKey);
+  new AnnotatorBridge(iframe, {
+    onStorage: (area, contents) => persistFrameStorage(storageKey, area, contents),
+    onLayout: (contentWidth) => scaler.report(contentWidth),
+  });
+}
+
 function boot(): void {
+  const raw = document.getElementById('viewer-data')?.textContent;
+  const data = raw ? (JSON.parse(raw) as { anonymous?: boolean; slug?: string }) : undefined;
+  if (data?.anonymous && data.slug) {
+    initAnonymous(data.slug);
+    return;
+  }
   init();
 }
 

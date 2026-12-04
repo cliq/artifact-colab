@@ -1,5 +1,5 @@
 /** Shared, authorized artifact rows for the root list and Project pages. */
-import { and, count, desc, eq, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, isNotNull, isNull, or } from 'drizzle-orm';
 import type { DB } from '../db/index.js';
 import { comments, documentCollaborators, documents, teamMembers, users, versions, watches, type Document } from '../db/schema.js';
 import { readableDocumentCondition, resolveDocumentAccess } from './access.js';
@@ -13,7 +13,7 @@ export interface DocumentListRow {
   title: string;
   ownerName: string;
   ownerEmail: string | null;
-  visibility: 'private' | 'team' | 'public';
+  visibility: 'private' | 'team' | 'public' | 'anyone';
   versionCount: number;
   openCommentCount: number;
   lastPublishedAt: Date | null;
@@ -51,6 +51,15 @@ function documentRow(db: DB, doc: Document, userId: string, projectNames?: Map<s
 }
 
 /** `projectId` narrows to one Project; `null` narrows to Unfiled; omitted lists every readable artifact. */
+/**
+ * With anonymous links turned off instance-wide, an 'anyone' artifact behaves
+ * as 'public', so lists must not advertise it as viewable without an account.
+ */
+export function withEffectiveVisibility(rows: DocumentListRow[], anonymousLinks: boolean): DocumentListRow[] {
+  if (anonymousLinks) return rows;
+  return rows.map((row) => (row.visibility === 'anyone' ? { ...row, visibility: 'public' } : row));
+}
+
 export function documentRowsForTeam(db: DB, teamId: string, userId: string, visibleProjects: ProjectSummary[], projectId?: string | null): DocumentListRow[] {
   if (!db.select().from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId))).get()) return [];
   const names = new Map(visibleProjects.map((p) => [p.id, p.name]));
@@ -65,6 +74,6 @@ export function sharedWithUserRows(db: DB, userId: string): DocumentListRow[] {
     .leftJoin(watches, and(eq(watches.documentId, documents.id), eq(watches.userId, userId)))
     .leftJoin(documentCollaborators, and(eq(documentCollaborators.documentId, documents.id), eq(documentCollaborators.userId, userId)))
     .leftJoin(teamMembers, and(eq(teamMembers.teamId, documents.teamId), eq(teamMembers.userId, userId)))
-    .where(and(readableDocumentCondition(userId), isNull(teamMembers.userId), or(isNotNull(documentCollaborators.userId), and(eq(documents.visibility, 'public'), isNotNull(watches.userId)))))
+    .where(and(readableDocumentCondition(userId), isNull(teamMembers.userId), or(isNotNull(documentCollaborators.userId), and(inArray(documents.visibility, ['public', 'anyone']), isNotNull(watches.userId)))))
     .orderBy(desc(documents.createdAt)).all().map(({ document }) => documentRow(db, document, userId));
 }

@@ -427,18 +427,18 @@ test.describe('happy path', () => {
     const shareMenu = page.locator('.viewer-toolbar details.share-menu');
     await shareMenu.locator('summary').click();
 
-    // Alice created this doc, so all three options show, with the default checked.
+    // Alice created this doc, so all four options show, with the default checked.
     const options = shareMenu.locator('.share-option');
-    await expect(options).toHaveCount(3);
+    await expect(options).toHaveCount(4);
     await expect(options.nth(1)).toHaveAttribute('aria-checked', 'true');
 
-    await options.nth(2).click(); // Anyone with the link
+    await options.nth(2).click(); // Anyone signed in
     // Applied in place: the panel is still open for copying the link, the
     // caption and menu label reflect the new visibility, no page reload.
     await expect(options.nth(2)).toHaveAttribute('aria-checked', 'true');
     await expect(options.nth(1)).toHaveAttribute('aria-checked', 'false');
     await expect(shareMenu.locator('.share-link-note')).toHaveText('Anyone signed in can open this link.');
-    await expect(shareMenu.locator('summary')).toHaveText('Public');
+    await expect(shareMenu.locator('summary')).toHaveText('Shared');
     await expect(shareMenu).toHaveAttribute('open', '');
 
     // The change really persisted server-side.

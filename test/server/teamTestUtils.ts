@@ -20,6 +20,7 @@ export function baseTestConfig(overrides: Partial<Config> = {}): Config {
     baseUrl: 'http://localhost:3000',
     port: 3000,
     selfSignup: false,
+    anonymousLinks: true,
     frameCdnAllowlist: [],
     ...overrides,
   };

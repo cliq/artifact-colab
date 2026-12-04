@@ -17,7 +17,7 @@ import type { AppEnv } from '../context.js';
 import type { DB } from '../db/index.js';
 import { teamMembers, tokens, users } from '../db/schema.js';
 import { csrfTokenFor, sessionAuth } from '../middleware.js';
-import { documentRowsForTeam, sharedWithUserRows, type TeamDocumentsGroup } from '../services/documentLists.js';
+import { documentRowsForTeam, sharedWithUserRows, withEffectiveVisibility, type TeamDocumentsGroup } from '../services/documentLists.js';
 import { visibleProjectsForTeam } from '../services/projects.js';
 import { documentsView } from '../documentsView.js';
 import { gravatarUrl } from '../services/gravatar.js';
@@ -64,11 +64,11 @@ pageRoutes.get('/', sessionAuth({ redirect: true }), (c) => {
       teamName: membership.team.name,
       isTeamAdmin: membership.role === 'admin',
       projects,
-      documents: documentRowsForTeam(db, membership.team.id, user.id, projects),
+      documents: withEffectiveVisibility(documentRowsForTeam(db, membership.team.id, user.id, projects), c.get('config').anonymousLinks),
     };
   });
 
-  const shared = sharedWithUserRows(db, user.id);
+  const shared = withEffectiveVisibility(sharedWithUserRows(db, user.id), c.get('config').anonymousLinks);
   const wizard =
     config.selfSignup && groups.length === 0 && shared.length === 0 ? { claimableDomain: claimableDomain(db, user.email) } : undefined;
 
@@ -121,7 +121,7 @@ pageRoutes.post('/teams', async (c) => {
         csrfToken={csrfTokenFor(c)}
         groups={[]}
         view={documentsView(c)}
-        shared={sharedWithUserRows(db, user.id)}
+        shared={withEffectiveVisibility(sharedWithUserRows(db, user.id), c.get('config').anonymousLinks)}
         isInstanceAdmin={isInstanceAdmin(user, config)}
         wizard={{ claimableDomain: claimableDomain(db, user.email), error }}
       />,

@@ -39,10 +39,14 @@ export interface LayoutProps {
   /** Shows the Admin link in the settings menu. Pages that don't know simply omit it. */
   isInstanceAdmin?: boolean;
   mainClass?: string;
+  /** Extra elements for <head> (meta tags). */
+  head?: unknown;
+  /** Signed-out pages that offer signing in show this link where the user menu would be. */
+  signIn?: { href: string; label: string };
   children?: unknown;
 }
 
-export const Layout: FC<LayoutProps> = ({ title, user, csrfToken, isInstanceAdmin, mainClass, children }) => {
+export const Layout: FC<LayoutProps> = ({ title, user, csrfToken, isInstanceAdmin, mainClass, head, signIn, children }) => {
   return (
     <html lang="en">
       <head>
@@ -56,6 +60,7 @@ export const Layout: FC<LayoutProps> = ({ title, user, csrfToken, isInstanceAdmi
           rel="stylesheet"
         />
         <link rel="stylesheet" href="/static/app.css" />
+        {head}
       </head>
       <body>
         <header class="site-header">
@@ -81,6 +86,11 @@ export const Layout: FC<LayoutProps> = ({ title, user, csrfToken, isInstanceAdmi
                     </form>
                   </div>
                 </details>
+              </div>
+            )}
+            {!user && signIn && (
+              <div class="header-right">
+                <a href={signIn.href}>{signIn.label}</a>
               </div>
             )}
           </div>

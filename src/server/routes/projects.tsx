@@ -7,7 +7,7 @@ import { csrfTokenFor, sessionAuth } from '../middleware.js';
 import { ProjectPage } from '../pages/project.js';
 import { safeLocalPath } from '../safeRedirect.js';
 import { resolveDocumentAccess } from '../services/access.js';
-import { documentRowsForTeam } from '../services/documentLists.js';
+import { documentRowsForTeam, withEffectiveVisibility } from '../services/documentLists.js';
 import { createProject, deleteProject, getProjectForUser, moveArtifact, ProjectError, renameProject, visibleProjectsForTeam } from '../services/projects.js';
 import { isInstanceAdmin } from '../services/teams.js';
 
@@ -42,7 +42,7 @@ projectRoutes.get('/p/:id', sessionAuth({ redirect: true }), (c) => {
   const team = db.select({ name: teams.name }).from(teams).where(eq(teams.id, project.teamId)).get()!;
   return c.html(<ProjectPage user={user} csrfToken={csrfTokenFor(c)}
     isInstanceAdmin={isInstanceAdmin(user, c.get('config'))} project={project} teamName={team.name}
-    documents={documentRowsForTeam(db, project.teamId, user.id, [project], project.id)} view={documentsView(c)} />);
+    documents={withEffectiveVisibility(documentRowsForTeam(db, project.teamId, user.id, [project], project.id), c.get('config').anonymousLinks)} view={documentsView(c)} />);
 });
 
 projectRoutes.get('/api/teams/:teamId/projects', sessionAuth({ redirect: false }), (c) => {

@@ -45,6 +45,8 @@ export interface DocumentPageProps {
   project?: { id: string; name: string } | null;
   /** Team members with effective publishing permission may move this artifact. */
   canMoveProject: boolean;
+  /** The instance allows "Anyone with the link" (ANONYMOUS_LINKS). */
+  anonymousLinks: boolean;
 }
 
 const viewerCss = `
@@ -220,12 +222,27 @@ const shareOptions = [
   },
   {
     value: 'public',
-    name: 'Anyone with the link',
-    hint: 'Anyone signed in can view and comment. Accepted collaborator grants persist.',
-    summary: 'Public',
+    name: 'Anyone signed in',
+    hint: 'Anyone signed in to this instance can view and comment. Accepted collaborator grants persist.',
+    summary: 'Shared',
     note: 'Anyone signed in can open this link.',
   },
+  {
+    value: 'anyone',
+    name: 'Anyone with the link',
+    hint: 'No account needed to view the current version. Signing in is required to comment.',
+    summary: 'Public',
+    note: 'Anyone with this link can view the current version without signing in.',
+  },
 ] as const;
+
+/** Copy for the empty "People with access" list; mirrored in the viewer client for in-place changes. */
+function emptyAccessCopy(visibility: string): string {
+  if (visibility === 'private') return 'Only you have access.';
+  if (visibility === 'team') return 'No one has been invited directly. Team members still have access.';
+  if (visibility === 'anyone') return 'No one has been invited directly. Anyone with the link can view it.';
+  return 'No one has been invited directly. Anyone signed in with the link still has access.';
+}
 
 /**
  * URL of the viewer for `shown` (the current version needs no query), optionally
@@ -255,19 +272,19 @@ export const DocumentPage: FC<DocumentPageProps> = ({
   access,
   project,
   canMoveProject,
+  anonymousLinks,
 }) => {
   const backToUrl = viewerUrl(document, shownVersion, compareVersion);
   const isCurrent = shownVersion.id === document.currentVersionId;
   const previousVersion = [...versions].reverse().find((v) => v.number < shownVersion.number) ?? null;
+  // With anonymous links turned off instance-wide, an 'anyone' artifact
+  // behaves (and is shown) as 'public'.
+  const effectiveVisibility = document.visibility === 'anyone' && !anonymousLinks ? 'public' : document.visibility;
   const visibleShareOptions = access.canChangeVisibility
-    ? shareOptions.filter((option) => option.value !== 'private' || access.isOwner)
+    ? shareOptions.filter((option) => (option.value !== 'private' || access.isOwner) && (option.value !== 'anyone' || anonymousLinks))
     : [];
-  const currentShare = shareOptions.find((o) => o.value === document.visibility) ?? shareOptions[1];
-  const emptyAccessMessage = document.visibility === 'private'
-    ? 'Only you have access.'
-    : document.visibility === 'team'
-      ? 'No one has been invited directly. Team members still have access.'
-      : 'No one has been invited directly. Anyone signed in with the link still has access.';
+  const currentShare = shareOptions.find((o) => o.value === effectiveVisibility) ?? shareOptions[1];
+  const emptyAccessMessage = emptyAccessCopy(effectiveVisibility);
   // Rendered via dangerouslySetInnerHTML: JSX would entity-escape the JSON,
   // and entities are never decoded inside a <script> element. Escaping "<"
   // keeps a "</script>" inside any value from breaking out of the block.
@@ -399,7 +416,7 @@ export const DocumentPage: FC<DocumentPageProps> = ({
                         type="submit"
                         class="share-option"
                         role="radio"
-                        aria-checked={document.visibility === option.value ? 'true' : 'false'}
+                        aria-checked={effectiveVisibility === option.value ? 'true' : 'false'}
                         data-summary={option.summary}
                         data-note={option.note}
                         data-visibility={option.value}
@@ -606,6 +623,82 @@ export const DocumentPage: FC<DocumentPageProps> = ({
             This browser can't paint in-page highlights; comments still work from the sidebar.
           </div>
           <div class="sidebar-inner" id="sidebar"></div>
+        </aside>
+      </div>
+      <script src="/static/viewer.js"></script>
+    </Layout>
+  );
+};
+
+const guestCss = `
+.guest-cta { font-size: 13px; font-weight: 600; color: #fff; background: var(--color-accent); border-radius: 6px; padding: 5px 12px; white-space: nowrap; }
+.guest-cta:hover { text-decoration: none; opacity: 0.9; }
+.guest-panel { flex: none; width: 280px; display: flex; flex-direction: column; gap: 12px; padding: 20px; border-left: 1px solid var(--color-border); background: var(--color-surface); font-size: 14px; }
+.guest-panel h2 { font-size: 15px; font-weight: 650; margin: 0; }
+.guest-panel p { margin: 0; color: var(--color-muted); line-height: 1.5; }
+.guest-panel .guest-cta { align-self: flex-start; }
+@media (max-width: 900px) { .guest-panel { display: none; } }
+@media (max-width: 700px) {
+  .viewer-toolbar { flex-wrap: nowrap; }
+  .viewer-toolbar h1 { flex: 1 1 auto; min-width: 0; }
+}
+`;
+
+export interface AnonymousDocumentPageProps {
+  document: Document;
+  csrfToken: string;
+  /** Self sign-up is on: the call to action may offer creating an account. */
+  selfSignup: boolean;
+  /** Sign-in URL that returns to this artifact. */
+  signInHref: string;
+}
+
+/**
+ * Read-only viewer for a visitor without an account on an "Anyone with the
+ * link" artifact: the current version only, and in place of the comments
+ * sidebar an invitation to sign in. Carries no comment data, version history,
+ * publisher names or emails. The client (viewer.ts) loads the frame and fits
+ * it to the width, and makes no API calls in this mode.
+ */
+export const AnonymousDocumentPage: FC<AnonymousDocumentPageProps> = ({ document, csrfToken, selfSignup, signInHref }) => {
+  const ctaLabel = selfSignup ? 'Sign up to comment' : 'Sign in to comment';
+  const viewerData = JSON.stringify({ anonymous: true, slug: document.id, title: document.title }).replaceAll('<', '\\u003c');
+  const head = (
+    <>
+      <meta name="robots" content="noindex, nofollow, noarchive" />
+      <meta property="og:title" content={document.title} />
+      <meta property="og:type" content="website" />
+    </>
+  );
+  return (
+    <Layout title={document.title} csrfToken={csrfToken} head={head} signIn={{ href: signInHref, label: 'Sign in' }}>
+      <style dangerouslySetInnerHTML={{ __html: viewerCss + guestCss }}></style>
+      <script id="viewer-data" type="application/json" dangerouslySetInnerHTML={{ __html: viewerData }}></script>
+      <div class="viewer anonymous-viewer">
+        <div class="viewer-main">
+          <div class="viewer-toolbar">
+            <h1>{document.title}</h1>
+            <div class="toolbar-spacer"></div>
+            <a class="guest-cta" href={signInHref}>{ctaLabel}</a>
+          </div>
+          <div class="frame-wrap" id="frame-wrap">
+            <iframe
+              id="artifact-frame"
+              sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"
+              data-src={`/d/${document.id}/frame`}
+              title={document.title}
+            ></iframe>
+          </div>
+        </div>
+        <aside class="guest-panel" aria-label="About this view">
+          <h2>Viewing as a guest</h2>
+          <p>Comments and version history are visible to signed-in people.</p>
+          <p>
+            {selfSignup
+              ? 'Sign in or create an account to comment on this artifact.'
+              : 'Have an account? Sign in to comment on this artifact.'}
+          </p>
+          <a class="guest-cta" href={signInHref}>{ctaLabel}</a>
         </aside>
       </div>
       <script src="/static/viewer.js"></script>

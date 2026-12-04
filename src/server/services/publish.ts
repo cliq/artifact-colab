@@ -15,7 +15,7 @@ import type { DB, DBOrTx } from '../db/index.js';
 import { documents, projects, versions, teamMembers, type User } from '../db/schema.js';
 import { resolveDocumentAccess } from './access.js';
 import { recomputeForVersion } from './anchorStates.js';
-import { setDocumentVisibility, type DocumentVisibility } from './documents.js';
+import { ANONYMOUS_LINKS_DISABLED_MESSAGE, setDocumentVisibility, type DocumentVisibility } from './documents.js';
 import { renderMarkdownArtifact } from './markdown.js';
 import { ProjectError, resolveProjectForPublish } from './projects.js';
 import { autoWatch } from './watches.js';
@@ -100,6 +100,7 @@ function publishWithin(db: DBOrTx, config: Config, user: User, scope: { kind: 't
   const { title, markdown, documentId: existingId } = input;
 
   if (!title.trim() || title.length > 300) return { ok: false, status: 400, error: 'title is required (max 300 chars)' };
+  if (input.visibility === 'anyone' && !config.anonymousLinks) return { ok: false, status: 400, error: ANONYMOUS_LINKS_DISABLED_MESSAGE };
   if (scope.kind === 'team' && !db.select().from(teamMembers).where(and(eq(teamMembers.teamId, scope.teamId), eq(teamMembers.userId, user.id))).get()) {
     return { ok: false, status: 404, error: 'team membership required' };
   }

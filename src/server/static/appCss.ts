@@ -310,10 +310,15 @@ p {
   padding: 0.1rem 0.5rem;
   white-space: nowrap;
 }
-.share-badge-public {
+.share-badge-public,
+.share-badge-anyone {
   color: var(--color-accent);
   border-color: var(--color-accent);
   background: transparent;
+}
+.share-badge-anyone {
+  color: var(--color-surface);
+  background: var(--color-accent);
 }
 
 .card {

@@ -14,8 +14,10 @@
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 
+import type { Context } from 'hono';
+
 import type { AppEnv } from '../context.js';
-import { assets } from '../db/schema.js';
+import { assets, type Document } from '../db/schema.js';
 import { isValidAssetName } from '../services/assets.js';
 import { findDocumentForViewer } from './api.js';
 
@@ -31,9 +33,15 @@ assetFileRoutes.get('/d/:slug/:name{.+}', (c) => {
 
   const doc = findDocumentForViewer(db, c.req.param('slug'), user.id)?.document;
   if (!doc) return c.notFound();
+  return assetResponse(c, doc, name) ?? c.notFound();
+});
 
+/** The named asset of `doc`, or undefined when there is none. Shared with the anonymous link route. */
+export function assetResponse(c: Context<AppEnv>, doc: Document, name: string): Response | undefined {
+  if (!isValidAssetName(name)) return undefined;
+  const db = c.get('db');
   const asset = db.select().from(assets).where(and(eq(assets.documentId, doc.id), eq(assets.name, name))).get();
-  if (!asset) return c.notFound();
+  if (!asset) return undefined;
 
   const filename = name.split('/').pop() ?? name;
   return c.body(new Uint8Array(asset.data), 200, {
@@ -44,4 +52,4 @@ assetFileRoutes.get('/d/:slug/:name{.+}', (c) => {
     'Cross-Origin-Resource-Policy': 'same-origin',
     'Cache-Control': 'private, no-store',
   });
-});
+}

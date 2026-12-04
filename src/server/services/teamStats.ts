@@ -61,7 +61,7 @@ export function teamStats(db: DB, teamId: string): TeamStats {
   const docs = db
     .select({
       total: count(),
-      publicCount: sql<number>`sum(${documents.visibility} = 'public')`,
+      publicCount: sql<number>`sum(${documents.visibility} in ('public', 'anyone'))`,
       teamCount: sql<number>`sum(${documents.visibility} = 'team')`,
       privateCount: sql<number>`sum(${documents.visibility} = 'private')`,
     })

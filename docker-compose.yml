@@ -9,6 +9,7 @@ services:
       INSTANCE_ADMIN_EMAILS: ${INSTANCE_ADMIN_EMAILS}
       BASE_URL: ${BASE_URL}
       SELF_SIGNUP: ${SELF_SIGNUP}
+      ANONYMOUS_LINKS: ${ANONYMOUS_LINKS:-true}
     volumes:
       - artifact-colab-data:/data
 

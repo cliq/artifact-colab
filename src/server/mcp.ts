@@ -100,10 +100,12 @@ function buildMcpServer(deps: { db: DB; config: Config }, user: User, token: Tok
         markdown: z.string().min(1).optional().describe('Markdown (GFM) source (max 5 MB); exactly one of html/markdown'),
         document_id: z.string().optional().describe('Existing document ID to publish a new version of'),
         visibility: z
-          .enum(['team', 'public', 'private'])
+          .enum(['team', 'public', 'anyone', 'private'])
           .optional()
           .describe(
-            "Who can open the URL: 'team' (members only, the default for new documents), 'public' (anyone signed in on the instance who has the link), or 'private' (the owner and accepted collaborators; only the owner manages private access). Omitted on a republish keeps the document's current setting",
+            "Who can open the URL: 'team' (members only, the default for new documents), 'public' (anyone signed in on the instance who has the link), " +
+              "'anyone' (anyone with the link can view the current version without an account; signing in is required to comment), " +
+              "or 'private' (the owner and accepted collaborators; only the owner manages private access). Omitted on a republish keeps the document's current setting",
           ),
         project: z
           .string()
@@ -165,6 +167,9 @@ function buildMcpServer(deps: { db: DB; config: Config }, user: User, token: Tok
       ];
       if (visibility === 'public') {
         lines.push('The URL is shareable with anyone signed in on this instance.');
+      }
+      if (visibility === 'anyone') {
+        lines.push('Anyone on the internet who has the URL can now view the current version without signing in (search engines are told not to index it).');
       }
       if (visibility === 'private') {
         lines.push('The document is private: only its active owner and accepted collaborators can open it.');
@@ -413,6 +418,13 @@ function buildMcpServer(deps: { db: DB; config: Config }, user: User, token: Tok
       headerLines.push(project ? `Project: ${project.name} (${config.baseUrl}/p/${project.id})` : 'Project: Unfiled');
       if (doc.visibility === 'public') {
         headerLines.push('Visibility: public (anyone signed in on the instance can open the URL).');
+      }
+      if (doc.visibility === 'anyone') {
+        headerLines.push(
+          config.anonymousLinks
+            ? 'Visibility: anyone (anyone with the URL can view the current version without an account; signing in is required to comment).'
+            : 'Visibility: anyone (anonymous links are disabled on this instance, so it behaves like public: anyone signed in can open the URL).',
+        );
       }
       if (doc.visibility === 'private') {
         headerLines.push('Visibility: private (the active owner and accepted collaborators can open it).');

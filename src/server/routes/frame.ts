@@ -14,8 +14,10 @@ import { join } from 'node:path';
 import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 
+import type { Context } from 'hono';
+
 import type { AppEnv } from '../context.js';
-import { versions } from '../db/schema.js';
+import { versions, type Document, type Version } from '../db/schema.js';
 import { assetsForDocument, inlineAssets } from '../services/assets.js';
 import { findDocumentForViewer } from './api.js';
 
@@ -63,7 +65,6 @@ export const frameRoutes = new Hono<AppEnv>();
 frameRoutes.get('/d/:slug/frame', (c) => {
   const user = c.get('user');
   const db = c.get('db');
-  const config = c.get('config');
   const slug = c.req.param('slug');
 
   const doc = findDocumentForViewer(db, slug, user.id)?.document;
@@ -83,7 +84,18 @@ frameRoutes.get('/d/:slug/frame', (c) => {
     version = db.select().from(versions).where(eq(versions.id, doc.currentVersionId)).get();
   }
   if (!version) return c.notFound();
+  return frameResponse(c, doc, version);
+});
 
+/**
+ * The frame response for one version, shared by the signed-in route above and
+ * the anonymous link route (routes/anonymous.tsx). The annotator stays in both:
+ * besides comment highlights it reports the content width the viewer scales
+ * by and shims storage inside the opaque origin.
+ */
+export function frameResponse(c: Context<AppEnv>, doc: Document, version: Version): Response {
+  const db = c.get('db');
+  const config = c.get('config');
   // Uploaded assets are substituted as data: URIs — the opaque-origin frame
   // sends no cookies, so it could never fetch them from an authed URL.
   const docAssets = assetsForDocument(db, doc.id);
@@ -98,5 +110,8 @@ frameRoutes.get('/d/:slug/frame', (c) => {
     'Content-Type': 'text/html; charset=utf-8',
     'Content-Security-Policy': frameCsp(config.frameCdnAllowlist),
     'Cache-Control': 'private, no-store',
+    // Opaque origin: every outbound request is cross-origin, so no referrer
+    // (which would carry the link's slug) leaves the frame.
+    'Referrer-Policy': 'same-origin',
   });
-});
+}

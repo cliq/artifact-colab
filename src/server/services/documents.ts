@@ -11,11 +11,23 @@ import { pruneDocumentWatches } from './access.js';
 import type { DB, DBOrTx } from '../db/index.js';
 import { documentCollaborators, documentInvitations, assets, commentAnchorStates, commentImages, commentReactions, comments, documents, versions, watches, type Document } from '../db/schema.js';
 
-export type DocumentVisibility = 'team' | 'public' | 'private';
+/**
+ * Widest last: 'public' is anyone signed in with the link; 'anyone' also lets
+ * visitors without an account read the current version (see services/access.ts).
+ */
+export type DocumentVisibility = 'team' | 'public' | 'private' | 'anyone';
+
+export const DOCUMENT_VISIBILITIES = ['team', 'public', 'private', 'anyone'] as const satisfies readonly DocumentVisibility[];
 
 export function isDocumentVisibility(value: unknown): value is DocumentVisibility {
-  return value === 'team' || value === 'public' || value === 'private';
+  return value === 'team' || value === 'public' || value === 'private' || value === 'anyone';
 }
+
+/** Visibilities that let any signed-in user with the link read and comment. */
+export const LINK_VISIBILITIES = ['public', 'anyone'] as const;
+
+export const INVALID_VISIBILITY_MESSAGE = 'visibility must be "team", "public", "anyone" or "private"';
+export const ANONYMOUS_LINKS_DISABLED_MESSAGE = 'anonymous links are disabled on this instance';
 
 /** Visibility and subscription pruning commit together under the effective access policy. */
 export function setDocumentVisibility(db: DBOrTx, document: Document, visibility: DocumentVisibility): void {

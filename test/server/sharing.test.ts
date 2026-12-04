@@ -161,11 +161,12 @@ describe('public sharing', () => {
     expect((await app.request(`/api/docs/${slug}/export.md`, { headers: { cookie: outsiderCookie } })).status).toBe(200);
   });
 
-  test('the member sees the Share menu with both visibility options', async () => {
+  test('the member sees the Share menu with every visibility option', async () => {
     const page = await app.request(`/d/${slug}`, { headers: { cookie: ownerCookie } });
     const html = await page.text();
     expect(html).toContain('Who can open this artifact');
     expect(html).toContain('Team only');
+    expect(html).toContain('Anyone signed in');
     expect(html).toContain('Anyone with the link');
     expect(html).not.toContain('Shared with you');
   });
@@ -234,7 +235,7 @@ describe('public sharing', () => {
     // browsers never decode inside <style>, silently dropping the rule.
     expect(page).toContain(".share-option[aria-checked='true']");
     const options = [...page.matchAll(/<input type="hidden" name="visibility" value="(\w+)"[\s\S]*?aria-checked="(\w+)"/g)];
-    expect(options.map(([, value, state]) => `${value}:${state}`)).toEqual(['private:false', 'team:true', 'public:false']);
+    expect(options.map(([, value, state]) => `${value}:${state}`)).toEqual(['private:false', 'team:true', 'public:false', 'anyone:false']);
   });
 
   test('the version picker shows when each version was published and by whom', async () => {

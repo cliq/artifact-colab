@@ -97,6 +97,17 @@ export function relinkAssets(source: string, docAssets: Asset[]): string {
 }
 
 /**
+ * Whether `source` refers to the asset `name` the way `relinkAssets` would
+ * rewrite it (src/href attributes, CSS url(), Markdown links). Anonymous
+ * visitors may fetch only assets the current version references: assets are
+ * document-scoped, so older versions' files are still stored.
+ */
+export function isAssetReferenced(source: string, name: string): boolean {
+  const pattern = new RegExp(`(src=|href=|url\\(|\\]\\()(["']?)(${escapeRegExp(name)})(\\2)(?=[)>/\\s]|$)`);
+  return pattern.test(source);
+}
+
+/**
  * Drop `<base href>` so the relative `assets/...` links in an exported
  * `index.html` resolve next to the file instead of against a remote origin.
  */

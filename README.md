@@ -50,6 +50,10 @@ and a host to run it on.
    wizard that names the team and — when their email domain isn't a free-mail provider and is unclaimed — can
    attach it for auto-join. The creator becomes that team's admin.
 
+   Artifacts can be shared as **Anyone with the link**: people without an account can then view the current
+   version read-only and are offered sign-in to comment. Every response tells crawlers not to index it. Set
+   `ANONYMOUS_LINKS=false` to turn this option off; such artifacts then require signing in again.
+
 2. Start it:
 
    ```sh

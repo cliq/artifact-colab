@@ -12,7 +12,8 @@ export type { DocumentListRow, DocumentsView, TeamDocumentsGroup } from '../serv
 const shareLabels: Record<DocumentListRow['visibility'], { label: string; title: string }> = {
   private: { label: 'Private', title: 'Only the owner and invited people can open this artifact' },
   team: { label: 'Team', title: 'Team members and invited people can open this artifact' },
-  public: { label: 'Public', title: 'Anyone signed in with the link can open this artifact' },
+  public: { label: 'Signed in', title: 'Anyone signed in with the link can open this artifact' },
+  anyone: { label: 'Public', title: 'Anyone with the link can view this artifact, no account needed' },
 };
 
 const ShareBadge: FC<{ visibility: DocumentListRow['visibility']; effectiveRole?: DocumentListRow['effectiveRole'] }> = ({ visibility, effectiveRole }) => {

@@ -7,7 +7,7 @@
  * of HTML or base64 into an MCP tool call. Same caps and behavior as the
  * publish_artifact MCP tool. Fields: title (required), exactly one of html /
  * markdown (file part or text field), document_id (optional), visibility
- * (optional, 'team' | 'public'), project (optional text; empty clears it), assets (repeated file parts; each part's
+ * (optional, 'team' | 'public' | 'anyone' | 'private'), project (optional text; empty clears it), assets (repeated file parts; each part's
  * filename is the reference name used in the HTML, its content-type the mime).
  *
  * GET /api/docs/:slug/raw: the stored source of a version exactly as it was
@@ -29,7 +29,7 @@ import type { AppEnv } from '../context.js';
 import { bearerAuth, sessionAuth } from '../middleware.js';
 import type { IncomingAsset } from '../services/assets.js';
 import { receiveUpload } from '../services/assetUploads.js';
-import { isDocumentVisibility } from '../services/documents.js';
+import { INVALID_VISIBILITY_MESSAGE, isDocumentVisibility } from '../services/documents.js';
 import { publishArtifact, publishDocumentVersion, type PublishInput } from '../services/publish.js';
 import { findDocumentInTeam, findVersion } from './api.js';
 
@@ -98,7 +98,7 @@ async function readPublishForm(c: Context<AppEnv>, allowProject: boolean): Promi
 
   const visibilityField = body['visibility'];
   if (visibilityField !== undefined && visibilityField !== '' && !isDocumentVisibility(visibilityField)) {
-    return { error: 'visibility must be "team", "public" or "private"' };
+    return { error: INVALID_VISIBILITY_MESSAGE };
   }
   const visibility = visibilityField === '' || visibilityField === undefined ? undefined : visibilityField;
 

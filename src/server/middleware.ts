@@ -52,18 +52,29 @@ export function setSessionCookie(c: Context<AppEnv>, token: string, maxAgeSecond
   });
 }
 
+/** The signed-in user for this request's session cookie, if any. */
+export function sessionUserFor(c: Context<AppEnv>) {
+  const token = getCookie(c, 'session');
+  return token ? getSessionUser(c.get('db'), token, new Date()) : null;
+}
+
+/**
+ * The one sign-in redirect every unauthenticated HTML request gets. Anonymous
+ * link routes fall back to exactly this response, so a visitor without a
+ * session can't tell a missing slug from a team-only artifact.
+ */
+export function signInRedirect(c: Context<AppEnv>): Response {
+  const url = new URL(c.req.url);
+  const next = encodeURIComponent(url.pathname + url.search);
+  return c.redirect(`/signin?next=${next}`, 302);
+}
+
 export function sessionAuth(opts: { redirect: boolean }): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const db = c.get('db');
-    const token = getCookie(c, 'session');
-    const user = token ? getSessionUser(db, token, new Date()) : null;
+    const user = sessionUserFor(c);
 
     if (!user) {
-      if (opts.redirect) {
-        const url = new URL(c.req.url);
-        const next = encodeURIComponent(url.pathname + url.search);
-        return c.redirect(`/signin?next=${next}`, 302);
-      }
+      if (opts.redirect) return signInRedirect(c);
       return c.json({ error: 'unauthorized' }, 401);
     }
 
